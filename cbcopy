@@ -55,15 +55,23 @@ USE_DISK=0
 OPT_SANITIZE=0
 OPT_VERIFY=0
 
+ATEXIT_DONE=0
 # shellcheck disable=SC2329
-cleanup() {
-  if [[ -n "${TMP_FILE:-}" && -f "$TMP_FILE" ]]; then
-    rm -f "$TMP_FILE"
-  fi
+atexit() {
+  local errno="$?"
+  trap - EXIT INT TERM HUP QUIT ABRT
+  if [[ "$ATEXIT_DONE" -eq 0 ]]; then
+    if [[ -n "${TMP_FILE:-}" && -f "$TMP_FILE" ]]; then
+      rm -f "$TMP_FILE"
+    fi
 
-  if [[ -n "${TMP_FILE2:-}" && -f "$TMP_FILE2" ]]; then
-    rm -f "$TMP_FILE2"
+    if [[ -n "${TMP_FILE2:-}" && -f "$TMP_FILE2" ]]; then
+      rm -f "$TMP_FILE2"
+    fi
+
+    ATEXIT_DONE=1
   fi
+  exit "$errno"
 }
 
 # shellcheck disable=SC2329
@@ -75,7 +83,7 @@ error_handler() {
 }
 
 trap "error_handler" ERR
-trap "cleanup" EXIT INT TERM HUP QUIT ABRT
+trap "atexit" EXIT INT TERM HUP QUIT ABRT
 set -o errtrace
 
 sanitize_utf8() {
