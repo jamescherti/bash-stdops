@@ -127,7 +127,7 @@ main() {
 
   validate_chroot
 
-  trap cleanup EXIT INT TERM
+  trap cleanup EXIT INT TERM HUP QUIT ABRT
 
   printf 'Preparing chroot: %s\n' "$CHROOT_DIR"
 

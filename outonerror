@@ -35,7 +35,7 @@ OUTPUT_TMP=""
 # shellcheck disable=SC2329
 atexit() {
   local exit_code="$?"
-  trap - EXIT INT TERM
+  trap - EXIT INT TERM HUP QUIT ABRT
   if [[ -n "$OUTPUT_TMP" ]] && [[ -f "$OUTPUT_TMP" ]]; then
     rm -f "$OUTPUT_TMP"
   fi
@@ -48,7 +48,7 @@ main() {
     exit 1
   fi
 
-  trap 'atexit' INT TERM EXIT
+  trap 'atexit' EXIT INT TERM HUP QUIT ABRT
   OUTPUT_TMP=$(mktemp -t outonerror.XXXXXX)
   readonly OUTPUT_TMP
 

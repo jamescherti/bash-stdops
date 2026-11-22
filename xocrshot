@@ -75,7 +75,7 @@ TEMP_DIR=""
 ATEXIT_DONE=0
 atexit() {
   local errno="$?"
-  trap - EXIT INT TERM HUP QUIT
+  trap - EXIT INT TERM HUP QUIT ABRT
   if [[ "$ATEXIT_DONE" -eq 0 ]]; then
     ATEXIT_DONE=1
   fi
@@ -86,7 +86,7 @@ atexit() {
   exit "$errno"
 }
 
-trap 'atexit' EXIT INT TERM HUP QUIT
+trap 'atexit' EXIT INT TERM HUP QUIT ABRT
 
 take_screenshot() {
   TEMP_DIR=$(mktemp -d -t xocrshot-XXXXXX)

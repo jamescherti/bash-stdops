@@ -75,7 +75,7 @@ error_handler() {
 }
 
 trap "error_handler" ERR
-trap "cleanup" EXIT INT TERM
+trap "cleanup" EXIT INT TERM HUP QUIT ABRT
 set -o errtrace
 
 sanitize_utf8() {
