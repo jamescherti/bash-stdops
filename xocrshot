@@ -74,8 +74,8 @@ notify() {
 TEMP_DIR=""
 ATEXIT_DONE=0
 atexit() {
-  trap - EXIT INT TERM HUP QUIT
   local errno="$?"
+  trap - EXIT INT TERM HUP QUIT
   if [[ "$ATEXIT_DONE" -eq 0 ]]; then
     ATEXIT_DONE=1
   fi

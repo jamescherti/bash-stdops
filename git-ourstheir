@@ -41,8 +41,8 @@ set -euo pipefail
 
 TMPFILE=""
 atexit() {
-  trap - EXIT INT TERM HUP QUIT
   local errno="$?"
+  trap - EXIT INT TERM HUP QUIT
   if [[ -n "$TMPFILE" && -f "$TMPFILE" ]]; then
     rm -f "$TMPFILE"
     TMPFILE=""

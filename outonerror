@@ -32,14 +32,14 @@ set -euo pipefail
 
 OUTPUT_TMP=""
 
-# shellcheck disable=SC2317
+# shellcheck disable=SC2329
 atexit() {
+  local exit_code="$?"
   trap - EXIT INT TERM
-  local errno="$?"
   if [[ -n "$OUTPUT_TMP" ]] && [[ -f "$OUTPUT_TMP" ]]; then
     rm -f "$OUTPUT_TMP"
   fi
-  exit "$errno"
+  exit "$exit_code"
 }
 
 main() {
@@ -50,15 +50,16 @@ main() {
 
   trap 'atexit' INT TERM EXIT
   OUTPUT_TMP=$(mktemp -t outonerror.XXXXXX)
+  readonly OUTPUT_TMP
 
-  local errno=0
-  "$@" >"$OUTPUT_TMP" 2>&1 || errno="$?"
-  if [[ "$errno" -ne 0 ]]; then
+  local exit_code=0
+  "$@" >"$OUTPUT_TMP" 2>&1 || exit_code="$?"
+  if [[ "$exit_code" -ne 0 ]]; then
     cat "$OUTPUT_TMP" >&2
-    echo "$0: '$*' exited with status $errno" >&2
+    printf '%s: command exited with status %d\n' "$0" "$exit_code" >&2
   fi
 
-  exit "$errno"
+  exit "$exit_code"
 }
 
 main "$@"

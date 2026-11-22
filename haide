@@ -137,8 +137,8 @@ update_aide_db() {
 }
 
 atexit() {
-  trap - EXIT INT TERM
   local errno="$?"
+  trap - EXIT INT TERM
   if [[ "${ATEXIT_DONE:-0}" -eq 0 ]]; then
     if [[ -n "${LOCK_FILE:-}" && -f "$LOCK_FILE" ]]; then
       rm -f "$LOCK_FILE"
