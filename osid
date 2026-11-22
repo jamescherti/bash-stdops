@@ -43,12 +43,28 @@ fi
 
 os_id=""
 if [[ -r /etc/os-release ]]; then
-  line=$(grep -m1 '^ID=' /etc/os-release || true)
-  os_id="${line#ID=}"
-  os_id="${os_id%\"}"
-  os_id="${os_id#\"}"
-  os_id="${os_id%\'}"
-  os_id="${os_id#\'}"
+  if line=$(grep -m1 '^ID=' /etc/os-release); then
+    # Set os_id from line
+    os_id="${line#ID=}"
+
+    # Remove comment
+    os_id="${os_id%%#*}"
+
+    # Trim trailing whitespace before stripping outer quotes
+    os_id="${os_id%"${os_id##*[![:space:]]}"}"
+
+    # Remove trailing quote
+    os_id="${os_id%\"}"
+
+    # Remove leading quote
+    os_id="${os_id#\"}"
+
+    # Remove trailing single quote
+    os_id="${os_id%\'}"
+
+    # Remove leading single quote
+    os_id="${os_id#\'}"
+  fi
 fi
 
 echo "${os_id:-unknown}"
