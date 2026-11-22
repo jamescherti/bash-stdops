@@ -41,12 +41,14 @@ if [[ "${OSTYPE:-}" == darwin* ]]; then
   exit 0
 fi
 
-OS_ID=$(
-  # shellcheck disable=SC1091
-  if [[ -r /etc/os-release ]]; then
-    source /etc/os-release 2>/dev/null
-  fi
-  echo "${ID:-unknown}"
-)
+os_id=""
+if [[ -r /etc/os-release ]]; then
+  line=$(grep -m1 '^ID=' /etc/os-release || true)
+  os_id="${line#ID=}"
+  os_id="${os_id%\"}"
+  os_id="${os_id#\"}"
+  os_id="${os_id%\'}"
+  os_id="${os_id#\'}"
+fi
 
-echo "$OS_ID"
+echo "${os_id:-unknown}"
