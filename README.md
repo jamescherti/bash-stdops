@@ -6,7 +6,7 @@
 
 The **[bash-stdops](https://github.com/jamescherti/bash-stdops)** project is a collection of helpful Bash scripts that simplify various operations, including file searching, text replacement, and content modification.
 
-The author uses these scripts in conjunction with text editors like Emacs and Vim to automate tasks, including managing Tmux sessions, replacing text across a Git repository, securely copying and pasting from the clipboard by prompting the user before executing commands in Tmux, fix permissions, among other operations.
+These scripts integrate directly with Vim and Emacs to automate repetitive development tasks, such as managing Tmux sessions, executing repository-wide text replacements, adjusting file permissions, and safely piping clipboard data into Tmux with an integrated confirmation prompt.
 
 ## Install bash-stdops scripts
 
