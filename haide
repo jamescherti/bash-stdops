@@ -85,10 +85,10 @@ run_aide_only_fail_on_error() {
   # 2 (removed files reported?)
   # 4 (changed files reported?)
   # Since those three cases can occur together, the respective error codes are
-  # added. For example, if there are new files and removed files re‐ ported,
-  # the exit status will be 1 + 2 = 3. Additionally, the following exit codes
-  # are defined for generic error conditions: 14 Writing error, 15 Invalid
-  # argument error, etc.
+  # added. For example, if there are new files and removed files, the exit
+  # status will be 1 + 2 = 3. Additionally, the following exit codes are defined
+  # for generic error conditions: 14 Writing error, 15 Invalid argument error,
+  # etc.
   if [[ $errno -eq 3 ]] || [[ $errno -gt 4 ]]; then
     return 1
   fi
