@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 #
 # Requirements:
 #   - git
@@ -144,7 +144,7 @@ printf "Proceed with fast-forward merge and push of '%s' into '%s'? (y/N): " \
 read -r response
 if [[ ! "$response" =~ ^[Yy]$ ]]; then
   echo "Aborted: Operation canceled by user." >&2
-  exit 1
+  exit 0
 fi
 
 # Step 4: Perform the merge using standard checkout
