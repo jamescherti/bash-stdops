@@ -294,6 +294,58 @@ The git-default-branch script automatically detects and outputs the name of the 
 
 This allows automated workflows and other Git scripts to reliably identify the primary branch of a local repository without requiring manual specification or hardcoded branch names.
 
+Environment variables:
+
+- BSO_GIT_REMOTE: Remote name to use when resolving remote-tracking branches. Defaults to origin.
+
+#### git-is-default-branch
+
+Check whether the current branch is the repository's default branch (e.g., main).
+
+Exit status:
+
+- 0: Current branch is the default branch.
+- 1: Current branch is not the default branch (including detached HEAD).
+- 2: An error occurred.
+
+#### git-is-same-as-default
+
+Check whether a Git reference points to the same commit as the default branch (e.g., main).
+
+```
+git-is-same-as-default
+git-is-same-as-default HEAD
+git-is-same-as-default develop
+git-is-same-as-default origin/develop
+```
+
+Exit status:
+
+- 0: Reference points to the same commit as the default branch.
+- 1: Reference points to a different commit.
+- 2: An error occurred.
+
+#### git-branch-ref
+
+Resolve a branch name to its local or remote-tracking reference.
+
+Usage:
+```
+git-branch-ref BRANCH
+```
+
+Output: Prints the fully qualified Git reference to stdout.
+
+Exit status:
+
+- 0: Reference successfully resolved.
+- 1: Reference could not be resolved or an error occurred.
+- 2: Invalid command-line arguments.
+
+Environment variables:
+
+- BSO_GIT_REMOTE: Remote name to use when resolving remote-tracking branches. Defaults to origin.
+
 #### git-checkout-default-branch
 
 The git-checkout-default-branch script automatically checks out the default branch of the current Git repository, regardless of its name. It works in repositories where the default branch may be main, master, or any custom branch.
@@ -369,7 +421,10 @@ git-rh
 
 #### git-ship
 
-Fast-forward merges the current branch into the default branch (e.g., main) and pushes default branch to origin.
+Fast-forward merges the current branch into the default branch (e.g., main) and pushes the default branch to the configured remote.
+
+Environment:
+- BSO_GIT_REMOTE: Remote to use for default branch operations and pushing. Defaults to origin.
 
 ##### Example
 

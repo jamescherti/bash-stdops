@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+#
+# Requirements:
+#   - git
+#
+# Author: James Cherti
+# URL: https://github.com/jamescherti/bash-stdops
+#
+# Description:
+# ------------
+# Resolve a branch name to its local or remote-tracking reference.
+#
+# Usage:
+#   git-branch-ref BRANCH
+#
+# Environment:
+#   BSO_GIT_REMOTE  Remote name to use when resolving remote-tracking branches.
+#                   Defaults to origin.
+#
+# Output:
+#   Prints the fully qualified Git reference to stdout.
+#
+# Exit status:
+#   0: Reference successfully resolved.
+#   1: Reference could not be resolved or an error occurred.
+#   2: Invalid command-line arguments.
+#
+# License:
+# --------
+# Copyright (C) 2012-2026 James Cherti
+#
+# Distributed under terms of the GNU General Public License version 3.
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+#
+
+set -euo pipefail
+
+usage() {
+  printf 'Usage: %s BRANCH\n' "${0##*/}" >&2
+}
+
+error() {
+  printf 'Error: %s\n' "$1" >&2
+  exit 1
+}
+
+if (($# != 1)); then
+  usage
+  exit 2
+fi
+
+BRANCH=$1
+BSO_GIT_REMOTE=${BSO_GIT_REMOTE:-origin}
+
+# Verify that the current directory belongs to a Git repository.
+if ! git rev-parse --git-dir >/dev/null 2>&1; then
+  error "Not inside a Git repository."
+fi
+
+# Validate the branch name before using it in a reference.
+if ! git check-ref-format "refs/heads/${BRANCH}" >/dev/null 2>&1; then
+  error "Invalid branch name '${BRANCH}'."
+fi
+
+# Validate the remote-tracking reference.
+if ! git check-ref-format \
+  "refs/remotes/${BSO_GIT_REMOTE}/${BRANCH}" >/dev/null 2>&1; then
+  error "Invalid remote name '${BSO_GIT_REMOTE}'."
+fi
+
+# Prefer the local branch when it exists.
+LOCAL_REF="refs/heads/${BRANCH}"
+
+if git rev-parse --verify --quiet --end-of-options \
+  "${LOCAL_REF}^{commit}" >/dev/null 2>&1; then
+  printf '%s\n' "$LOCAL_REF"
+  exit 0
+fi
+
+# Fall back to the remote-tracking branch.
+BSO_GIT_REMOTE_REF="refs/remotes/${BSO_GIT_REMOTE}/${BRANCH}"
+
+if git rev-parse --verify --quiet --end-of-options \
+  "${BSO_GIT_REMOTE_REF}^{commit}" >/dev/null 2>&1; then
+  printf '%s\n' "$BSO_GIT_REMOTE_REF"
+  exit 0
+fi
+
+error "Branch '${BRANCH}' does not exist locally or on '${BSO_GIT_REMOTE}'."

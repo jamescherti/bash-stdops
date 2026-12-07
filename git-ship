@@ -9,7 +9,11 @@
 # Description:
 # ------------
 # Fast-forward merges the current branch into the default branch (e.g., main)
-# and pushes default branch to origin.
+# and pushes the default branch to the configured remote.
+#
+# Environment:
+#   BSO_GIT_REMOTE  Remote to use for default branch operations and pushing.
+#                   Defaults to origin.
 #
 # Example:
 #   When working on the 'develop' branch in a repository where 'main' is the
@@ -22,11 +26,11 @@
 #   Running git-ship will:
 #     1. Verify the working tree is clean.
 #     2. Show the diff between 'main' and 'develop'.
-#     3. Prompt for confirmation to merge 'develop' into 'main'.
-#     4. Run: git checkout 'main'
-#     5. Run: git merge 'develop'
-#     5. Run: git push
-#     6. Run: git checkout 'develop'
+#     3. Prompt for confirmation.
+#     4. Check out or create the local default branch.
+#     5. Fast-forward merge 'develop' into the default branch.
+#     6. Push the default branch to BSO_GIT_REMOTE.
+#     7. Restore the original branch.
 #
 # Before modifying any branches, it verifies that the working tree is clean,
 # displays the full diff, commit log, and diffstat, and prompts for user
@@ -54,72 +58,60 @@
 
 set -euo pipefail
 
+BSO_GIT_REMOTE=${BSO_GIT_REMOTE:-origin}
+export BSO_GIT_REMOTE
+
 git-is-clean
 
 # Step 1: Find the default branch
-# Attempt to resolve origin/HEAD first
-#
-# || true guards against non-zero exit under pipefail when origin/HEAD is not
-# || set so execution reaches the fallback check.
-DEFAULT_BRANCH=$(git rev-parse --abbrev-ref origin/HEAD 2>/dev/null \
-  | sed 's|^origin/||' || true)
-
-# Fall back to main or master if origin/HEAD is not configured
-if [ -z "$DEFAULT_BRANCH" ] || [ "$DEFAULT_BRANCH" = "HEAD" ]; then
-  if git rev-parse --verify main &>/dev/null \
-    || git rev-parse --verify origin/main &>/dev/null; then
-    DEFAULT_BRANCH="main"
-  elif git rev-parse --verify master &>/dev/null \
-    || git rev-parse --verify origin/master &>/dev/null; then
-    DEFAULT_BRANCH="master"
-  else
-    echo "Error: Default branch could not be determined." >&2
-    exit 1
-  fi
+# Determine the repository's default branch.
+if ! DEFAULT_BRANCH=$(git-default-branch); then
+  exit 1
 fi
 
 # Determine the best reference to compare against (local or remote tracking)
-if git rev-parse --verify "$DEFAULT_BRANCH" &>/dev/null; then
-  COMPARE_REF="$DEFAULT_BRANCH"
-elif git rev-parse --verify "origin/$DEFAULT_BRANCH" &>/dev/null; then
-  COMPARE_REF="origin/$DEFAULT_BRANCH"
-else
-  echo "Error: Resolved default branch '$DEFAULT_BRANCH' does not" \
-    "exist locally or on origin." >&2
+if ! COMPARE_REF=$(git-branch-ref "$DEFAULT_BRANCH"); then
   exit 1
 fi
 
 # Step 2: Identify references and commit SHAs
-CURRENT_REF=$(git rev-parse --abbrev-ref HEAD)
-CURRENT_SHA=$(git rev-parse HEAD)
-TARGET_SHA=$(git rev-parse "$COMPARE_REF")
-
-# Reject detached HEAD because CURRENT_REF resolves to "HEAD", which becomes the
-# target branch after checkout.
-if [ "$CURRENT_REF" = "HEAD" ]; then
+if ! CURRENT_REF=$(git symbolic-ref --quiet --short HEAD); then
   echo "Error: Cannot ship from a detached HEAD state." >&2
   exit 1
 fi
 
+CURRENT_SHA=$(git rev-parse HEAD)
+TARGET_SHA=$(git rev-parse "${COMPARE_REF}^{commit}")
+
 # Fail if the current branch name matches the default branch name
-if [ "$CURRENT_REF" = "$DEFAULT_BRANCH" ]; then
+if git-is-default-branch; then
   echo "Error: Current branch is already the" \
-    "default branch '$DEFAULT_BRANCH'." >&2
+    "default branch '${DEFAULT_BRANCH}'." >&2
   exit 1
+else
+  status=$?
+  if ((status != 1)); then
+    exit "$status"
+  fi
 fi
 
 # Fail if the current commit hash matches the target branch commit hash
-if [ "$CURRENT_SHA" = "$TARGET_SHA" ]; then
+if git-is-same-as-default "$CURRENT_REF"; then
   echo "Error: Current reference is already at the same" \
-    "commit as '$DEFAULT_BRANCH'." >&2
+    "commit as '${DEFAULT_BRANCH}'." >&2
   exit 1
+else
+  status=$?
+  if ((status != 1)); then
+    exit "$status"
+  fi
 fi
 
 # Verify COMPARE_REF is an ancestor of HEAD to prevent no-op merges when behind
 # or prompting on diverged branches.
 if ! git merge-base --is-ancestor "$TARGET_SHA" "$CURRENT_SHA"; then
-  echo "Error: '$COMPARE_REF' cannot be fast-forwarded to '$CURRENT_REF'" \
-    "(branches have diverged or '$CURRENT_REF' is behind)." >&2
+  echo "Error: '${COMPARE_REF}' cannot be fast-forwarded to '${CURRENT_REF}'" \
+    "(branches have diverged or '${CURRENT_REF}' is behind)." >&2
   exit 1
 fi
 
@@ -149,7 +141,11 @@ fi
 
 # Step 4: Perform the merge using standard checkout
 echo "Checking out '$DEFAULT_BRANCH' and merging '$CURRENT_REF'..."
-git checkout "$DEFAULT_BRANCH"
+if [[ "$COMPARE_REF" == refs/remotes/* ]]; then
+  git checkout --track -b "$DEFAULT_BRANCH" "$COMPARE_REF"
+else
+  git checkout "$DEFAULT_BRANCH"
+fi
 
 if ! git merge --ff-only "$CURRENT_REF"; then
   echo "Error: Fast-forward failed. '$DEFAULT_BRANCH' and " \
@@ -159,9 +155,9 @@ if ! git merge --ff-only "$CURRENT_REF"; then
 fi
 
 # Step 5: Push the updated default branch to remote and restore original branch
-echo "Pushing '$DEFAULT_BRANCH' to origin..."
-if ! git push origin "$DEFAULT_BRANCH"; then
-  echo "Error: Failed to push '$DEFAULT_BRANCH' to origin." >&2
+echo "Pushing '$DEFAULT_BRANCH' to '$BSO_GIT_REMOTE'..."
+if ! git push "$BSO_GIT_REMOTE" "$DEFAULT_BRANCH"; then
+  echo "Error: Failed to push '$DEFAULT_BRANCH' to '$BSO_GIT_REMOTE'." >&2
   git checkout "$CURRENT_REF"
   exit 1
 fi

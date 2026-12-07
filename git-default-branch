@@ -16,6 +16,10 @@
 # primary branch of a local repository without requiring manual specification or
 # hardcoded branch names.
 #
+# Environment:
+#   BSO_GIT_REMOTE  Remote name to use when resolving remote-tracking branches.
+#                   Defaults to origin.
+#
 # License:
 # --------
 # Copyright (C) 2012-2026 James Cherti
@@ -37,7 +41,7 @@
 
 set -Eeuo pipefail
 
-readonly REMOTE="${REMOTE:-origin}"
+readonly BSO_GIT_REMOTE="${BSO_GIT_REMOTE:-origin}"
 
 # shellcheck disable=SC2317
 error_handler() {
@@ -56,14 +60,24 @@ require_git_repository() {
 }
 
 get_default_branch() {
-  git symbolic-ref --quiet --short "refs/remotes/${REMOTE}/HEAD" 2>/dev/null \
-    | sed "s@^${REMOTE}/@@"
+  local symbolic_ref remote_prefix
+
+  remote_prefix="refs/remotes/${BSO_GIT_REMOTE}/"
+
+  symbolic_ref=$(git symbolic-ref --quiet \
+    "refs/remotes/${BSO_GIT_REMOTE}/HEAD") || return 1
+
+  if [[ "$symbolic_ref" != "$remote_prefix"* ]]; then
+    return 1
+  fi
+
+  printf '%s\n' "${symbolic_ref#"$remote_prefix"}"
 }
 
 fallback_default_branch() {
   local candidate
   for candidate in main master; do
-    if git show-ref --verify --quiet "refs/remotes/${REMOTE}/${candidate}"; then
+    if git show-ref --verify --quiet "refs/remotes/${BSO_GIT_REMOTE}/${candidate}"; then
       printf '%s\n' "$candidate"
       return 0
     fi
@@ -82,7 +96,7 @@ main() {
         "back to ${default_branch}." >&2
     else
       echo "Error: Could not determine default branch" \
-        "for remote '${REMOTE}'." >&2
+        "for remote '${BSO_GIT_REMOTE}'." >&2
       exit 1
     fi
   fi

@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+#
+# Requirements:
+#   - git
+#
+# Author: James Cherti
+# URL: https://github.com/jamescherti/bash-stdops
+#
+# Description:
+# ------------
+# Check whether the current branch is the repository's default branch
+# (e.g., main).
+#
+# Exit status:
+#   0: Current branch is the default branch.
+#   1: Current branch is not the default branch (including detached HEAD).
+#   2: An error occurred.
+#
+# License:
+# --------
+# Copyright (C) 2012-2026 James Cherti
+#
+# Distributed under terms of the GNU General Public License version 3.
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+#
+
+set -euo pipefail
+
+# Obtain the default branch name from git-default-branch.
+if ! DEFAULT_BRANCH=$(git-default-branch); then
+  exit 2
+fi
+
+# A detached HEAD is not a branch.
+if ! CURRENT_BRANCH=$(git symbolic-ref --quiet --short HEAD); then
+  exit 1
+fi
+
+[[ $CURRENT_BRANCH == "$DEFAULT_BRANCH" ]]
