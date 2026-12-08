@@ -1,0 +1,253 @@
+#!/usr/bin/env bash
+#
+# Author: James Cherti
+# URL: https://github.com/jamescherti/bash-stdops
+#
+# Description:
+# ------------
+# Remove trailing slashes, spaces, and tabs from every line, then remove any
+# empty lines at the end of the file. The result is written to standard
+# output by default, or to a specified output file using -o. The input file
+# can be modified in place using -i.
+#
+# Usage:
+#   trimw [-i] [FILE] [-o OUTPUT]
+#
+# Examples:
+#   trimw input.txt
+#   trimw input.txt -o output.txt
+#   trimw input.txt -o input.txt
+#   trimw -i input.txt
+#   trimw -o output.txt
+#   printf 'path///\n\n' | trimw
+#
+# License:
+# --------
+# Copyright (C) 2012-2026 James Cherti
+#
+# Distributed under terms of the GNU General Public License version 3.
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+set -euo pipefail
+
+readonly PROG_NAME=${0##*/}
+
+TEMP_FILE=""
+
+ATEXIT_DONE=0
+# shellcheck disable=SC2329
+atexit() {
+  local exit_status=$?
+  trap - EXIT
+  if [[ $ATEXIT_DONE -eq 0 ]]; then
+    if [[ -n $TEMP_FILE ]]; then
+      rm -f -- "$TEMP_FILE" || :
+    fi
+    TEMP_FILE=""
+    ATEXIT_DONE=1
+  fi
+  exit "$exit_status"
+}
+
+trap atexit EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 131' QUIT
+trap 'exit 134' ABRT
+trap 'exit 143' TERM
+
+if type -P mawk &>/dev/null; then
+  AWK_BIN=$(type -P mawk)
+elif type -P gawk &>/dev/null; then
+  AWK_BIN=$(type -P gawk)
+elif type -P awk &>/dev/null; then
+  AWK_BIN=$(type -P awk)
+else
+  printf '%s: error: mawk, gawk, or awk is required\n' "$PROG_NAME" >&2
+  exit 127
+fi
+
+readonly AWK_BIN
+
+usage() {
+  printf 'Usage: %s [-i] [FILE] [-o OUTPUT]\n' "$PROG_NAME" >&2
+}
+
+input_file=
+output_file=
+has_input=0
+has_output=0
+has_inplace=0
+
+while (($#)); do
+  case $1 in
+  -i)
+    if ((has_inplace)); then
+      usage
+      exit 2
+    fi
+    has_inplace=1
+    shift
+    ;;
+  -o)
+    if (($# < 2)) || ((has_output)) || [[ -z $2 ]]; then
+      usage
+      exit 2
+    fi
+    output_file=$2
+    has_output=1
+    shift 2
+    ;;
+  --)
+    shift
+    if (($# != 1)) || ((has_input)); then
+      usage
+      exit 2
+    fi
+    input_file=$1
+    has_input=1
+    shift
+    break
+    ;;
+  -)
+    if ((has_input)); then
+      usage
+      exit 2
+    fi
+    input_file=-
+    has_input=1
+    shift
+    ;;
+  -*)
+    usage
+    exit 2
+    ;;
+  *)
+    if ((has_input)); then
+      usage
+      exit 2
+    fi
+    input_file=$1
+    has_input=1
+    shift
+    ;;
+  esac
+done
+
+if ((has_inplace)) && { ((!has_input)) || ((has_output)); }; then
+  usage
+  exit 2
+fi
+
+if ((has_inplace)) && [[ $input_file == '-' ]]; then
+  printf '%s: error: -i cannot be used with standard input\n' \
+    "$PROG_NAME" >&2
+  exit 2
+fi
+
+validate_input_file() {
+  local file_to_check=$1
+  if [[ ! -e $file_to_check ]]; then
+    printf '%s: error: %s: no such file\n' "$PROG_NAME" "$file_to_check" >&2
+    return 1
+  fi
+  if [[ -d $file_to_check ]]; then
+    printf '%s: error: %s: is a directory\n' "$PROG_NAME" "$file_to_check" >&2
+    return 1
+  fi
+  if [[ ! -r $file_to_check ]]; then
+    printf '%s: error: %s: cannot read file\n' \
+      "$PROG_NAME" "$file_to_check" >&2
+    return 1
+  fi
+}
+
+trim_stream() {
+  local awk_program="
+    {
+      sub(/[\\/[:blank:]]+$/, \"\")
+      if (\$0 == \"\") {
+        pending++
+        next
+      }
+      while (pending > 0) {
+        print \"\"
+        pending--
+      }
+      print
+    }
+  "
+
+  if (($#)) && [[ -n $1 && $1 != '-' ]]; then
+    local awk_input=$1
+    case $awk_input in
+    -*) awk_input=./$awk_input ;;
+    esac
+    "$AWK_BIN" "$awk_program" "$awk_input"
+  else
+    "$AWK_BIN" "$awk_program"
+  fi
+}
+
+trim_to_file() {
+  local source_file=$1
+  local target_file=$2
+  local target_dir
+
+  case $target_file in
+  */*)
+    target_dir=${target_file%/*}
+    [[ -n $target_dir ]] || target_dir=/
+    ;;
+  *)
+    target_dir=.
+    ;;
+  esac
+
+  if ! TEMP_FILE=$(mktemp "${target_dir%/}/.trimw.XXXXXXXX" 2>/dev/null); then
+    printf '%s: error: cannot create temporary file in %s\n' \
+      "$PROG_NAME" "$target_dir" >&2
+    return 1
+  fi
+
+  if [[ -n $source_file && $source_file != '-' ]]; then
+    if ! trim_stream "$source_file" >"$TEMP_FILE"; then
+      return 1
+    fi
+  else
+    if ! trim_stream >"$TEMP_FILE"; then
+      return 1
+    fi
+  fi
+
+  if ! cat -- "$TEMP_FILE" >"$target_file"; then
+    printf '%s: error: cannot write %s\n' "$PROG_NAME" "$target_file" >&2
+    return 1
+  fi
+}
+
+if ((has_input)) && [[ $input_file != '-' ]]; then
+  validate_input_file "$input_file"
+fi
+
+if ((has_inplace)); then
+  trim_to_file "$input_file" "$input_file"
+elif ((has_output)) && [[ $output_file != '-' ]]; then
+  trim_to_file "$input_file" "$output_file"
+elif ((has_input)); then
+  trim_stream "$input_file"
+else
+  trim_stream
+fi

@@ -595,6 +595,25 @@ How it works:
 * State tracking: The timestamp is updated right before the command starts, meaning failed runs still reset the cooldown timer. When the command runs, its exit status is passed through.
 * Concurrency: Uses `<timestamp_file>.lock` to prevent overlapping runs. If another instance is still running, new invocations print `[IGNORED]` and exit with status 0.
 
+#### Script: trimw
+
+Remove trailing slashes, spaces, and tabs from every line, then remove any empty lines at the end of the file. The result is written to standard output by default, or to a specified output file using -o. The input file can be modified in place using -i. Use `-` as FILE to read from standard input.
+
+Usage:
+```
+trimw [-i] [FILE] [-o OUTPUT]
+```
+
+Examples:
+```
+trimw input.txt
+trimw input.txt -o output.txt
+trimw input.txt -o input.txt
+trimw -i input.txt
+trimw -o output.txt
+echo "/path/to/file          " | trimw
+```
+
 #### Script: haide
 
 The haide script utilizes AIDE (Advanced Intrusion Detection Environment) to monitor the file integrity of the user's home directory, ensuring no files are modified, added, or deleted without the user's knowledge. Key functions handle database setup, integrity checks, and user-approved updates. The script filters non-critical changes, ensuring meaningful alerts while maintaining a secure and reliable monitoring process.
