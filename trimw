@@ -168,8 +168,7 @@ validate_input_file() {
     return 1
   fi
   if [[ ! -r $file_to_check ]]; then
-    printf '%s: error: %s: cannot read file\n' \
-      "$PROG_NAME" "$file_to_check" >&2
+    printf '%s: error: %s: cannot read file\n' "$PROG_NAME" "$file_to_check" >&2
     return 1
   fi
 }
@@ -177,7 +176,7 @@ validate_input_file() {
 trim_stream() {
   local awk_program="
     {
-      sub(/[[:blank:]]+$/, \"\")
+      sub(/[ \\t]+$/, \"\")
       if (\$0 == \"\") {
         pending++
         next
@@ -201,10 +200,23 @@ trim_stream() {
   fi
 }
 
+# Use one output helper for files, devices, FIFOs, and descriptor paths.
+trim_stream_to_target() {
+  local source_file=$1
+  local target_file=$2
+
+  if [[ -n $source_file && $source_file != '-' ]]; then
+    trim_stream "$source_file" >"$target_file"
+  else
+    trim_stream >"$target_file"
+  fi
+}
+
 trim_to_file() {
   local source_file=$1
   local target_file=$2
   local target_dir
+  local direct_output=0
 
   case $target_file in
   */*)
@@ -216,30 +228,53 @@ trim_to_file() {
     ;;
   esac
 
+  # Descriptor and pseudo-filesystem paths require direct output even when
+  # their targets report as regular files. Other non-regular targets do too.
+  case $target_file in
+  /dev/fd/* | /dev/stdin | /dev/stdout | /dev/stderr | /proc/* | /sys/*)
+    direct_output=1
+    ;;
+  esac
+  if [[ -e $target_file && ! -f $target_file ]]; then
+    direct_output=1
+  fi
+
+  if ((direct_output)); then
+    if ! trim_stream_to_target "$source_file" "$target_file"; then
+      printf '%s: error: cannot write %s\n' \
+        "$PROG_NAME" "$target_file" >&2
+      return 1
+    fi
+    return 0
+  fi
+
   if ! TEMP_FILE=$(mktemp "${target_dir%/}/.trimw.XXXXXXXX" 2>/dev/null); then
     printf '%s: error: cannot create temporary file in %s\n' \
       "$PROG_NAME" "$target_dir" >&2
     return 1
   fi
 
-  if [[ -n $source_file && $source_file != '-' ]]; then
-    if ! trim_stream "$source_file" >"$TEMP_FILE"; then
-      return 1
-    fi
-  else
-    if ! trim_stream >"$TEMP_FILE"; then
-      return 1
-    fi
+  if ! trim_stream_to_target "$source_file" "$TEMP_FILE"; then
+    return 1
   fi
 
   if ! cat -- "$TEMP_FILE" >"$target_file"; then
-    printf '%s: error: cannot write %s\n' "$PROG_NAME" "$target_file" >&2
+    printf '%s: error: cannot write %s\n' \
+      "$PROG_NAME" "$target_file" >&2
     return 1
   fi
 }
 
 if ((has_input)) && [[ $input_file != '-' ]]; then
   validate_input_file "$input_file"
+fi
+
+# In-place editing is supported only for regular files; devices and pipes
+# cannot be safely rewritten as files.
+if ((has_inplace)) && [[ ! -f $input_file ]]; then
+  printf '%s: error: %s: in-place editing requires a regular file\n' \
+    "$PROG_NAME" "$input_file" >&2
+  exit 2
 fi
 
 if ((has_inplace)); then
