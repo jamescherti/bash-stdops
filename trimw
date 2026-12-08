@@ -177,7 +177,7 @@ validate_input_file() {
 trim_stream() {
   local awk_program="
     {
-      sub(/[\\/[:blank:]]+$/, \"\")
+      sub(/[[:blank:]]+$/, \"\")
       if (\$0 == \"\") {
         pending++
         next
