@@ -136,9 +136,11 @@ update_aide_db() {
   run_aide_only_fail_on_error --update || return 1
 }
 
+ATEXIT_DONE=0
+LOCK_FILE="$TEMPORARY_DIR/haide.lock"
 atexit() {
   local errno="$?"
-  trap - EXIT INT TERM HUP QUIT ABRT
+  trap - EXIT
   if [[ "${ATEXIT_DONE:-0}" -eq 0 ]]; then
     if [[ -n "${LOCK_FILE:-}" && -f "$LOCK_FILE" ]]; then
       rm -f "$LOCK_FILE"
@@ -148,11 +150,15 @@ atexit() {
   exit "$errno"
 }
 
+trap 'atexit' EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 131' QUIT
+trap 'exit 134' ABRT
+trap 'exit 143' TERM
+
 main() {
   TEMPORARY_DIR="$(dirname "$(mktemp -u)")"
-  LOCK_FILE="$TEMPORARY_DIR/haide.lock"
-  ATEXIT_DONE=0
-  trap 'atexit' EXIT INT TERM HUP QUIT ABRT
 
   if [[ -f "$LOCK_FILE" ]]; then
     echo "Error: Another instance of '$0' is running." \
