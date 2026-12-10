@@ -137,6 +137,7 @@ update_aide_db() {
 }
 
 ATEXIT_DONE=0
+TEMPORARY_DIR="$(dirname "$(mktemp -u)")"
 LOCK_FILE="$TEMPORARY_DIR/haide.lock"
 atexit() {
   local errno="$?"
@@ -158,8 +159,6 @@ trap 'exit 134' ABRT
 trap 'exit 143' TERM
 
 main() {
-  TEMPORARY_DIR="$(dirname "$(mktemp -u)")"
-
   if [[ -f "$LOCK_FILE" ]]; then
     echo "Error: Another instance of '$0' is running." \
       "(Lockfile: $LOCK_FILE)" >&2
